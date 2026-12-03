@@ -1,0 +1,831 @@
+1
+00:00:01,240 --> 00:00:03,540
+Ever had a bloated table lock production at
+
+2
+00:00:03,580 --> 00:00:07,100
+3:00 a.m.? Watched a fast query suddenly run
+
+3
+00:00:07,140 --> 00:00:09,700
+hundreds of times slower? Or stared at a
+
+4
+00:00:09,740 --> 00:00:11,800
+CPU spike that turned out not to be
+
+5
+00:00:11,840 --> 00:00:16,640
+CPU at all? Postgres 19 shipped on November 19th,
+
+6
+00:00:16,960 --> 00:00:19,600
+2026, and it tackles all three.
+
+7
+00:00:20,380 --> 00:00:21,440
+In the next 10 minutes,
+
+8
+00:00:21,800 --> 00:00:24,380
+you'll learn everything interesting, handpicked,
+
+9
+00:00:24,840 --> 00:00:27,560
+verified against the Postgres 19 source code,
+
+10
+00:00:27,940 --> 00:00:30,500
+and organized into one fast overview.
+
+11
+00:00:31,240 --> 00:00:33,120
+It starts simple and slow,
+
+12
+00:00:33,520 --> 00:00:35,740
+then speeds up, so buckle up.
+
+13
+00:00:36,330 --> 00:00:40,610
+First, quick context. November 19th came later than
+
+14
+00:00:40,650 --> 00:00:43,690
+usual because the community put stability first,
+
+15
+00:00:44,210 --> 00:00:46,050
+reverting several big committed features,
+
+16
+00:00:46,370 --> 00:00:50,470
+including SQL/PGQ property graphs, partition split and merge,
+
+17
+00:00:50,750 --> 00:00:53,130
+pulled a second time after Postgres 17,
+
+18
+00:00:53,630 --> 00:00:55,570
+GROUP BY ALL, and online
+
+19
+00:00:55,610 --> 00:00:58,490
+data checksums. Rock-solid core first.
+
+20
+00:00:59,080 --> 00:01:00,360
+Let's start with table bloat.
+
+21
+00:01:00,880 --> 00:01:03,100
+Because Postgres keeps old row versions around for
+
+22
+00:01:03,140 --> 00:01:05,920
+active readers, heavy updates and mass deletes pile
+
+23
+00:01:05,960 --> 00:01:08,840
+up dead tuples. Once autovacuum clears them out,
+
+24
+00:01:09,140 --> 00:01:11,200
+you're left with pockets of empty space inside
+
+25
+00:01:11,240 --> 00:01:14,200
+table files, bloating disk and slowing queries.
+
+26
+00:01:14,980 --> 00:01:16,600
+VACUUM FULL reclaims that space,
+
+27
+00:01:16,960 --> 00:01:18,660
+but grabs an ACCESS EXCLUSIVE lock,
+
+28
+00:01:18,840 --> 00:01:22,320
+blocking everything. Teams leaned on pg_repack for years.
+
+29
+00:01:22,720 --> 00:01:24,380
+It's solid, but needs an extension,
+
+30
+00:01:24,500 --> 00:01:26,120
+a separate CLI, and triggers.
+
+31
+00:01:26,880 --> 00:01:30,060
+Now Postgres 19 brings native REPACK straight into core,
+
+32
+00:01:30,520 --> 00:01:32,440
+unifying VACUUM FULL and CLUSTER.
+
+33
+00:01:33,060 --> 00:01:34,900
+The online mode, REPACK CONCURRENTLY,
+
+34
+00:01:35,260 --> 00:01:36,840
+grew directly out of pg_squeeze,
+
+35
+00:01:37,200 --> 00:01:39,080
+reading the write-ahead log instead of triggers.
+
+36
+00:01:39,660 --> 00:01:41,600
+Its original creator, Antonin Houska,
+
+37
+00:01:41,980 --> 00:01:44,700
+joined us on PostgresFM in our pg_squeeze episode
+
+38
+00:01:44,940 --> 00:01:46,780
+while bringing that exact engine into core.
+
+39
+00:01:47,160 --> 00:01:50,680
+Great listen, link below. During REPACK CONCURRENTLY,
+
+40
+00:01:51,060 --> 00:01:52,180
+reads and writes keep flowing,
+
+41
+00:01:52,460 --> 00:01:55,980
+with progress in pg_stat_progress_repack. Zero blocking?
+
+42
+00:01:56,500 --> 00:01:58,800
+Almost. A light lock lets traffic through,
+
+43
+00:01:59,160 --> 00:02:02,060
+then a brief ACCESS EXCLUSIVE lock handles the final swap.
+
+44
+00:02:02,800 --> 00:02:05,960
+One open question: how REPACK CONCURRENTLY and pg_repack
+
+45
+00:02:06,000 --> 00:02:09,180
+behave on huge multi-terabyte tables under heavy writes
+
+46
+00:02:09,480 --> 00:02:11,120
+is still yet to be tested and studied.
+
+47
+00:02:11,720 --> 00:02:13,380
+If this video reaches 19 likes,
+
+48
+00:02:13,680 --> 00:02:16,080
+we'll run a full DBLab Forge benchmark study
+
+49
+00:02:16,120 --> 00:02:18,220
+to find the real limits and publish the numbers.
+
+50
+00:02:18,810 --> 00:02:21,550
+Next up, autovacuum and query planning.
+
+51
+00:02:22,370 --> 00:02:25,010
+Autovacuum is Postgres's background cleanup crew that clears
+
+52
+00:02:25,050 --> 00:02:27,310
+dead rows and prevents the 2 billion transaction
+
+53
+00:02:27,350 --> 00:02:30,990
+wraparound limit. Previously, tables inside a database ran
+
+54
+00:02:31,030 --> 00:02:33,910
+with no urgency order. In Postgres 19,
+
+55
+00:02:34,150 --> 00:02:36,050
+workers sort tables by priority score,
+
+56
+00:02:36,470 --> 00:02:40,630
+visible in pg_stat_autovacuum_scores, so the riskiest table goes first.
+
+57
+00:02:41,230 --> 00:02:43,210
+It also adds parallel index vacuuming.
+
+58
+00:02:43,630 --> 00:02:47,510
+Just raise autovacuum_max_parallel_workers above zero.
+
+59
+00:02:48,530 --> 00:02:50,730
+On query planning, everyone has seen a fast
+
+60
+00:02:50,770 --> 00:02:52,990
+hash join suddenly flip into a nested loop
+
+61
+00:02:53,030 --> 00:02:54,990
+hundreds of times slower when stats drift.
+
+62
+00:02:55,970 --> 00:02:57,990
+Postgres 19 ships two contrib modules.
+
+63
+00:02:58,490 --> 00:03:02,870
+pg_plan_advice prints a readable plan recipe with EXPLAIN PLAN_ADVICE,
+
+64
+00:03:03,530 --> 00:03:05,910
+and pg_stash_advice pins it by query ID in
+
+65
+00:03:05,950 --> 00:03:07,970
+shared memory. No app code changes.
+
+66
+00:03:08,610 --> 00:03:10,850
+Keep it surgical though. Locking an entire plan
+
+67
+00:03:10,890 --> 00:03:12,270
+can backfire as data shifts.
+
+68
+00:03:12,730 --> 00:03:16,070
+Plus, postgres_fdw now imports remote table stats.
+
+69
+00:03:16,660 --> 00:03:19,600
+Replication gets three clean wins in Postgres 19.
+
+70
+00:03:20,220 --> 00:03:23,620
+First, logical publications can now include FOR ALL SEQUENCES,
+
+71
+00:03:23,940 --> 00:03:26,660
+syncing your auto-increment counters and skip scratch tables
+
+72
+00:03:26,700 --> 00:03:30,600
+with EXCEPT. Run ALTER SUBSCRIPTION REFRESH SEQUENCES right
+
+73
+00:03:30,640 --> 00:03:33,840
+before cutover. One catch, the publisher must be
+
+74
+00:03:33,880 --> 00:03:36,880
+Postgres 19, so this helps upgrades from 19 onward,
+
+75
+00:03:37,240 --> 00:03:40,120
+and schema change DDL replication still isn't in core.
+
+76
+00:03:40,720 --> 00:03:42,740
+Second, a small quality of life win.
+
+77
+00:03:43,220 --> 00:03:45,640
+Creating a logical slot while wal_level is replica
+
+78
+00:03:45,860 --> 00:03:48,280
+enables logical decoding live without a restart.
+
+79
+00:03:48,840 --> 00:03:51,240
+Third, read your writes on read replicas.
+
+80
+00:03:51,780 --> 00:03:53,640
+Grab the WAL position, the LSN,
+
+81
+00:03:53,960 --> 00:03:55,380
+right after your commit on the primary,
+
+82
+00:03:55,760 --> 00:03:57,740
+pass it to WAIT FOR LSN on the standby,
+
+83
+00:03:58,020 --> 00:04:00,200
+and your SELECT waits until replay catches up.
+
+84
+00:04:00,790 --> 00:04:04,750
+On developer SQL, Postgres 19 retires years of
+
+85
+00:04:04,790 --> 00:04:08,750
+awkward workarounds. First, atomic get or create.
+
+86
+00:04:09,310 --> 00:04:11,970
+Previously, returning an existing row from INSERT ON
+
+87
+00:04:12,010 --> 00:04:14,450
+CONFLICT meant a dummy DO UPDATE that burned
+
+88
+00:04:14,490 --> 00:04:16,690
+write I/O and left dead rows behind.
+
+89
+00:04:17,410 --> 00:04:19,250
+Haki Benita wrote the classic guide and joined
+
+90
+00:04:19,290 --> 00:04:21,810
+us on PostgresFM on the concurrency races and
+
+91
+00:04:21,850 --> 00:04:24,510
+deadlocks behind it. Still gold if you're on
+
+92
+00:04:24,550 --> 00:04:26,970
+Postgres 18 or older, both linked below.
+
+93
+00:04:27,570 --> 00:04:30,630
+Now, INSERT ON CONFLICT DO SELECT RETURNING gives
+
+94
+00:04:30,670 --> 00:04:33,290
+you true atomic get or create in one clause.
+
+95
+00:04:33,890 --> 00:04:36,190
+Zero dummy updates, zero dead rows.
+
+96
+00:04:36,850 --> 00:04:39,090
+Second, window functions like LAST_VALUE,
+
+97
+00:04:39,390 --> 00:04:41,870
+LAG, and LEAD now support IGNORE NULLS,
+
+98
+00:04:42,330 --> 00:04:44,150
+carrying the last non-null value forward
+
+99
+00:04:44,190 --> 00:04:46,650
+across sensor gaps without touching raw data.
+
+100
+00:04:47,390 --> 00:04:50,370
+Third, COPY adds FORMAT JSON with FORCE_ARRAY,
+
+101
+00:04:50,790 --> 00:04:53,970
+ON_ERROR SET_NULL, so bad CSV values become NULL
+
+102
+00:04:54,010 --> 00:04:56,770
+instead of killing imports, and direct COPY TO
+
+103
+00:04:56,810 --> 00:05:00,170
+on partitioned tables, plus eight new jsonpath string methods.
+
+104
+00:05:00,760 --> 00:05:03,560
+Now for three classic production rakes Postgres 19
+
+105
+00:05:03,600 --> 00:05:06,520
+finally removes, plus one major scale ceiling.
+
+106
+00:05:07,380 --> 00:05:09,560
+First, JIT is finally off by default.
+
+107
+00:05:10,200 --> 00:05:12,980
+JIT compiles expressions into machine code with LLVM.
+
+108
+00:05:13,700 --> 00:05:16,140
+Great for huge analytics, awful on fast web
+
+109
+00:05:16,180 --> 00:05:18,940
+and OLTP apps, causing ugly latency spikes and
+
+110
+00:05:18,980 --> 00:05:22,400
+memory bloat. At PostgresAI, we turned JIT off
+
+111
+00:05:22,440 --> 00:05:25,020
+on every production server. Never kept it on.
+
+112
+00:05:25,680 --> 00:05:27,120
+In Postgres 19, it's off
+
+113
+00:05:27,160 --> 00:05:28,760
+out of the box. Hooray!
+
+114
+00:05:29,460 --> 00:05:33,680
+Second, vacuumdb with --analyze-only or --analyze-in-stages used to
+
+115
+00:05:33,720 --> 00:05:36,260
+skip partitioned parent tables, quietly leaving them without
+
+116
+00:05:36,300 --> 00:05:39,160
+stats after upgrades. Fixed in Postgres 19.
+
+117
+00:05:40,000 --> 00:05:41,880
+Third, NOT IN with a subquery.
+
+118
+00:05:42,280 --> 00:05:43,640
+Keep two separate issues clear.
+
+119
+00:05:44,140 --> 00:05:45,860
+The NULL correctness trap hasn't changed.
+
+120
+00:05:46,360 --> 00:05:48,260
+If a subquery returns a NULL with no match,
+
+121
+00:05:48,660 --> 00:05:51,060
+the row is dropped. Lukas Eder wrote the
+
+122
+00:05:51,100 --> 00:05:53,800
+classic joke warnings, and joined us on PostgresFM too.
+
+123
+00:05:54,160 --> 00:05:57,640
+Link below. What Postgres 19 fixes is speed.
+
+124
+00:05:58,340 --> 00:06:00,100
+Once the planner proves neither side can be NULL,
+
+125
+00:06:00,700 --> 00:06:02,280
+NOT IN becomes a real anti-join
+
+126
+00:06:02,320 --> 00:06:04,040
+instead of a slow per-row SubPlan.
+
+127
+00:06:04,780 --> 00:06:07,280
+Beyond the rakes, when multiple transactions lock the
+
+128
+00:06:07,320 --> 00:06:09,700
+same row, like foreign keys or SELECT FOR SHARE,
+
+129
+00:06:10,260 --> 00:06:11,860
+Postgres groups them into a MultiXact.
+
+130
+00:06:12,420 --> 00:06:15,080
+In Postgres 19, MultiXact member offsets move from
+
+131
+00:06:15,120 --> 00:06:18,340
+32-bit to 64-bit, ending member space exhaustion.
+
+132
+00:06:19,100 --> 00:06:22,100
+And guess what? Yep, another PostgresFM episode with
+
+133
+00:06:22,140 --> 00:06:23,380
+engineers who hit that cliff.
+
+134
+00:06:23,700 --> 00:06:26,980
+Link below. Note that regular transaction IDs and
+
+135
+00:06:27,020 --> 00:06:29,040
+MultiXact IDs are still 32-bit.
+
+136
+00:06:29,680 --> 00:06:32,280
+64-bit XIDs remain a big community wish,
+
+137
+00:06:32,620 --> 00:06:34,980
+not guaranteed yet. But 64-bit member
+
+138
+00:06:35,020 --> 00:06:37,080
+offsets already remove a huge ceiling.
+
+139
+00:06:37,670 --> 00:06:41,030
+Observability has a huge release in Postgres 19.
+
+140
+00:06:41,890 --> 00:06:45,010
+First, log_lock_waits is now on by default,
+
+141
+00:06:45,370 --> 00:06:47,370
+logging lock waits over deadlock_timeout,
+
+142
+00:06:47,750 --> 00:06:50,750
+one second by default. Two new views stand out.
+
+143
+00:06:51,270 --> 00:06:53,910
+pg_stat_lock tracks those long lock waits by type,
+
+144
+00:06:54,310 --> 00:06:56,710
+and pg_stat_recovery puts standby recovery
+
+145
+00:06:56,750 --> 00:06:58,450
+status in one clean snapshot.
+
+146
+00:06:59,370 --> 00:07:00,830
+Existing tools get sharper too.
+
+147
+00:07:01,450 --> 00:07:03,830
+VACUUM progress shows who triggered it and its mode,
+
+148
+00:07:04,350 --> 00:07:07,250
+pg_stat_statements splits generic versus custom plans,
+
+149
+00:07:07,730 --> 00:07:09,430
+and EXPLAIN ANALYZE adds I/O
+
+150
+00:07:09,470 --> 00:07:12,390
+Prefetch Distance plus WAL Full-Page Bytes.
+
+151
+00:07:13,090 --> 00:07:15,230
+Now let's pause on ASH and AAS,
+
+152
+00:07:15,410 --> 00:07:16,430
+why they matter so much.
+
+153
+00:07:17,190 --> 00:07:20,370
+ASH, Active Session History, is collected by external
+
+154
+00:07:20,410 --> 00:07:23,430
+observability tools that sample active sessions periodically,
+
+155
+00:07:23,830 --> 00:07:26,350
+say every second, recording what each one is
+
+156
+00:07:26,390 --> 00:07:29,270
+waiting on. Average those snapshots over time,
+
+157
+00:07:29,570 --> 00:07:32,130
+and you get AAS, Average Active Sessions.
+
+158
+00:07:32,810 --> 00:07:35,050
+Compare AAS to your CPU core count as
+
+159
+00:07:35,090 --> 00:07:37,770
+a rough capacity reference. When active load climbs
+
+160
+00:07:37,810 --> 00:07:40,410
+past that line, you may be hitting saturation
+
+161
+00:07:40,450 --> 00:07:42,790
+or contention. And split by wait event,
+
+162
+00:07:43,110 --> 00:07:44,830
+you immediately see why Postgres is slow.
+
+163
+00:07:45,430 --> 00:07:48,290
+Here's the catch. Uninstrumented work gets painted green
+
+164
+00:07:48,330 --> 00:07:49,690
+as CPU by most tools,
+
+165
+00:07:49,990 --> 00:07:53,190
+hiding real blind spots. Postgres 19 closes real
+
+166
+00:07:53,230 --> 00:07:56,770
+gaps on gaps.wait.events, the list of uninstrumented wait
+
+167
+00:07:56,810 --> 00:08:00,430
+events Nik maintains, including COPY I/O and commit delays,
+
+168
+00:08:00,930 --> 00:08:03,330
+and the new WAIT command ships instrumented day one.
+
+169
+00:08:04,010 --> 00:08:05,230
+More open gaps still remain,
+
+170
+00:08:05,490 --> 00:08:07,230
+but dashboards get noticeably more honest.
+
+171
+00:08:07,820 --> 00:08:10,640
+Under the hood, major speedups stack up.
+
+172
+00:08:11,500 --> 00:08:14,560
+Async I/O workers autoscale between 2 and 8
+
+173
+00:08:14,600 --> 00:08:17,660
+by default. Plain SELECT scans can mark clean
+
+174
+00:08:17,700 --> 00:08:20,220
+pages all visible in the visibility map,
+
+175
+00:08:20,520 --> 00:08:23,620
+letting future index-only scans skip heap fetches.
+
+176
+00:08:24,380 --> 00:08:26,480
+GROUP BY aggregates push below joins.
+
+177
+00:08:27,140 --> 00:08:28,580
+Foreign key checks run faster.
+
+178
+00:08:29,100 --> 00:08:31,680
+Default TOAST compression for large text and JSON
+
+179
+00:08:32,040 --> 00:08:35,860
+switches from pglz to faster LZ4 for new values.
+
+180
+00:08:36,660 --> 00:08:38,700
+And COPY FROM gets SIMD
+
+181
+00:08:38,740 --> 00:08:41,120
+acceleration alongside faster radix sort.
+
+182
+00:08:41,880 --> 00:08:43,540
+And if you run benchmarks all the time,
+
+183
+00:08:43,800 --> 00:08:45,660
+like we do, you'll love this.
+
+184
+00:08:46,080 --> 00:08:49,680
+pgbench adds --continue-on-error, so clients keep going past
+
+185
+00:08:49,720 --> 00:08:52,000
+SQL errors instead of aborting your run.
+
+186
+00:08:52,550 --> 00:08:54,570
+Before upgrading to Postgres 19,
+
+187
+00:08:54,950 --> 00:08:57,050
+check five major breaking change groups first,
+
+188
+00:08:57,570 --> 00:09:00,010
+besides JIT turning off. One,
+
+189
+00:09:00,570 --> 00:09:04,610
+io_workers is removed. Switch to io_min_workers and io_max_workers.
+
+190
+00:09:05,510 --> 00:09:09,990
+Two, max_locks_per_transaction doubles from 64 to 128,
+
+191
+00:09:10,510 --> 00:09:11,950
+so double custom values too.
+
+192
+00:09:12,790 --> 00:09:15,430
+Three, JSON_ARRAY on zero rows now
+
+193
+00:09:15,470 --> 00:09:17,170
+returns an empty array instead of NULL.
+
+194
+00:09:18,090 --> 00:09:19,770
+Four, RADIUS auth is gone,
+
+195
+00:09:20,530 --> 00:09:22,170
+MD5 logins warn by default,
+
+196
+00:09:22,730 --> 00:09:26,390
+standard_conforming_strings is always on, and btree_gist indexes on
+
+197
+00:09:26,430 --> 00:09:28,810
+inet or cidr columns block pg_upgrade.
+
+198
+00:09:29,570 --> 00:09:32,310
+Five, wait event type BufferPin becomes Buffer,
+
+199
+00:09:32,890 --> 00:09:34,330
+BufferPin becomes Buffer cleanup,
+
+200
+00:09:34,810 --> 00:09:39,430
+and BufferContent splits into BufferShared, BufferShareExclusive, and BufferExclusive.
+
+201
+00:09:40,370 --> 00:09:42,490
+AI tools make testing Postgres 19 in dev
+
+202
+00:09:42,530 --> 00:09:43,750
+and staging easier than ever.
+
+203
+00:09:44,190 --> 00:09:46,170
+Just remember, production upgrades still
+
+204
+00:09:46,210 --> 00:09:48,350
+need serious testing and experienced humans.
+
+205
+00:09:48,890 --> 00:09:50,850
+Hit like for that DBLab Forge REPACK study
+
+206
+00:09:50,890 --> 00:09:52,910
+at 19 likes, check the links below,
+
+207
+00:09:53,210 --> 00:09:53,710
+and tell us in the
+
+208
+00:09:53,750 --> 00:09:54,870
+comments what to cover next.

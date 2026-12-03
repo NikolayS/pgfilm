@@ -1,0 +1,8 @@
+{
+  "name": "pg19-in-10-minutes",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "playwright-core": "1.64.1"
+  }
+}

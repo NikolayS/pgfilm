@@ -1,0 +1,359 @@
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("fonts/inter-latin-opsz-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: block;
+  src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("fonts/InstrumentSerif.woff2") format("woff2");
+}
+
+:root {
+  --bg: #070a13;
+  --panel: #0b0e14;
+  --panel-2: #11151d;
+  --border: rgba(255, 255, 255, 0.1);
+  --ink: #f6f7f9;
+  --ink-soft: #9aa6b8;
+  --ink-faint: #7d8799;
+  --accent: #ff7a33;
+  --sans: "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Exact 4-ray pgPrism spectrum */
+  --ray1: #FF6112;
+  --ray2: #73BF69;
+  --ray3: #5794F2;
+  --ray4: #F2495C;
+  /* Exact canonical ASH colors from rules/visualization__ash-colors.mdc */
+  --ash-cpu: #73BF69;
+  --ash-io: #5794F2;
+  --ash-lock: #F2495C;
+  --ash-lwlock: #C4162A;
+  --ash-ipc: #FADE2A;
+  --ash-client: #FFF899;
+  --ash-timeout: #6f450c;
+  --ash-buffer: #FF9830;
+  --ash-activity: #B877D9;
+  --ash-extension: #CA95E5;
+  --ash-injection: #FFC0CB;
+  --ash-uninst: #7D8590;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+body {
+  font-family: var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--bg);
+}
+#bg {
+  position: absolute;
+  left: 0; top: 0;
+  width: 1920px; height: 1080px;
+  display: block;
+  z-index: 0;
+}
+
+/* Subtle top progress hairline (clean Postgres Blue -> Ember Orange, no rainbow) */
+#prog {
+  position: absolute;
+  left: 0; top: 0;
+  height: 3px;
+  width: 0;
+  z-index: 60;
+  background: linear-gradient(90deg, #5794F2, #ff7a33);
+}
+
+/* Brand masthead row (clean Postgres 19 mark — no pgPrism logo) */
+#brand {
+  position: absolute;
+  left: 72px; right: 72px; top: 28px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 20;
+}
+.lockup { display: flex; align-items: center; gap: 12px; }
+.lockup b { font: 700 28px/1 var(--sans); letter-spacing: -0.028em; color: #e9edf3; }
+#brand .meta {
+  display: flex; align-items: center; gap: 14px;
+  font: 500 20px/1 var(--mono); color: var(--ink-faint); letter-spacing: -0.01em;
+}
+#brand .chap-pill {
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cfd6e2; font: 600 15px/1 var(--mono); letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Scene host */
+#scene-host { position: absolute; inset: 0; z-index: 10; }
+.scene-wrap { position: absolute; inset: 0; display: none; }
+.scene-wrap.active { display: block; }
+
+/* Standard pgPrism headline zone above the lens: left=72, top=82, width=1776, height=154 */
+.p-hdr {
+  position: absolute;
+  left: 72px; top: 82px; width: 1776px; height: 154px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding-bottom: 6px;
+}
+.p-h1 {
+  margin: 0;
+  font: 800 72px/1.04 var(--sans);
+  letter-spacing: -0.038em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.p-h1 em { font-style: normal; color: var(--accent); }
+.p-h1 em.blue { color: #5794F2; }
+.p-h1 em.green { color: #73BF69; }
+.p-h1 em.red { color: #F2495C; }
+.spec {
+  font-style: normal;
+  background: linear-gradient(90deg, #ff7a33 0%, #ffb23f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+.p-sub {
+  margin-top: 12px;
+  font: 500 29px/1.2 var(--sans);
+  letter-spacing: -0.012em;
+  color: #c0c9d8;
+  white-space: nowrap;
+}
+.p-sub code {
+  font: 600 0.9em/1 var(--mono);
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.07);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+/* The signature elevated dark glass Lens Card: left=72, top=252, width=1776, height=678 (bottom y=930) */
+.p-card {
+  position: absolute;
+  left: 72px; top: 252px; width: 1776px; height: 678px;
+  border-radius: 26px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.1), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.p-lens {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.pgw { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.pg { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* Clean luminous diagonal Before->After wipe beam (crisp Postgres Blue + Ember glow, no rainbow stripes) */
+.p-sweep {
+  position: absolute;
+  left: 0; top: 0; width: 0; height: 678px;
+  transform-origin: 0 0;
+  z-index: 35;
+  opacity: 0;
+  pointer-events: none;
+  display: none;
+}
+.p-sweep .edge {
+  position: absolute; left: -2.5px; top: -20px; width: 5px; height: 730px;
+  background: #fff; border-radius: 3px;
+  box-shadow: 0 0 24px 6px rgba(255, 255, 255, 0.55), 0 0 80px 24px rgba(87, 148, 242, 0.38);
+}
+.p-sweep .tail { position: absolute; right: 0; top: 0; width: 380px; height: 100%; mix-blend-mode: screen; }
+.p-sweep .t1 { background: linear-gradient(90deg, rgba(87,148,242,0) 0%, rgba(87,148,242,.14) 55%, rgba(87,148,242,.52) 100%); }
+.p-sweep .t2 { background: linear-gradient(90deg, rgba(255,122,51,0) 0%, rgba(255,122,51,.06) 65%, rgba(255,122,51,.24) 100%); }
+.p-sweep .t3, .p-sweep .t4 { display: none; }
+
+/* Signature orange spotlight ring & callout pill */
+.p-ring {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 25;
+  box-shadow: 0 0 0 3200px rgba(3, 5, 9, 0.56), 0 0 18px 2px rgba(255, 122, 51, 0.6), inset 0 0 10px rgba(255, 122, 51, 0.16);
+}
+.p-ring.soft { box-shadow: 0 0 0 3200px rgba(3, 5, 9, 0.38), 0 0 16px 2px rgba(255, 122, 51, 0.55); }
+.p-ring.nodim { box-shadow: 0 0 16px 2px rgba(255, 122, 51, 0.6), inset 0 0 8px rgba(255, 122, 51, 0.14); }
+.p-ring.green { border-color: #73BF69; box-shadow: 0 0 16px 2px rgba(115, 191, 105, 0.55), inset 0 0 8px rgba(115, 191, 105, 0.14); }
+
+.p-pill {
+  position: absolute;
+  padding: 11px 20px 12px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: #0b0e14;
+  font: 800 24px/1 var(--sans);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.55);
+  z-index: 40;
+  pointer-events: none;
+}
+.p-pill::before {
+  content: "";
+  position: absolute;
+  left: var(--px, 34px);
+  top: -8px;
+  width: 16px; height: 16px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+.p-pill.up::before { top: auto; bottom: -8px; }
+.p-pill.green { background: #73BF69; }
+.p-pill.green::before { background: #73BF69; }
+.p-pill.red { background: #F2495C; color: #fff; }
+.p-pill.red::before { background: #F2495C; }
+
+/* Animated cursor + ripple */
+.p-cursor {
+  position: absolute; left: 0; top: 0; width: 38px; height: 54px;
+  transform-origin: 4px 3.4px;
+  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, 0.55));
+  pointer-events: none; z-index: 45;
+}
+.p-ripple {
+  position: absolute; left: 4px; top: 3.4px; width: 0; height: 0;
+}
+.p-ripple::before {
+  content: ""; position: absolute; left: -34px; top: -34px; width: 68px; height: 68px;
+  border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.92); background: rgba(255, 255, 255, 0.16);
+  transform: scale(var(--rs, 0)); opacity: var(--ro, 0);
+}
+
+/* Dark code editor inside lens (exact pgPrism DNA) */
+.p-term {
+  background: #090b10;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.p-tabbar {
+  height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 18px;
+  background: #0d1016; border-bottom: 1px solid #1a1f2b;
+  font: 500 18px/1 var(--mono); color: var(--ink-faint);
+}
+.p-tabbar i.dot { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.p-tabbar .r { background: #ee6a5f; }
+.p-tabbar .y { background: #f5bd4f; }
+.p-tabbar .g { background: #61c454; }
+.p-tabbar b { margin-left: 10px; font-weight: 500; color: #aeb7c7; }
+.p-tabbar .rtag {
+  margin-left: auto; padding: 4px 10px; border-radius: 6px;
+  font: 600 14px/1 var(--mono);
+  background: rgba(255, 122, 51, 0.14); color: var(--accent);
+  border: 1px solid rgba(255, 122, 51, 0.35);
+}
+.p-tabbar .rtag.green { background: rgba(115, 191, 105, 0.14); color: #73BF69; border-color: rgba(115, 191, 105, 0.35); }
+.p-tabbar .rtag.blue { background: rgba(87, 148, 242, 0.14); color: #5794F2; border-color: rgba(87, 148, 242, 0.35); }
+.p-tabbar .rtag.red { background: rgba(242, 73, 92, 0.14); color: #F2495C; border-color: rgba(242, 73, 92, 0.35); }
+
+.p-code { padding: 20px 24px; font: 500 28px/1.55 var(--mono); color: #d8dee9; white-space: pre; font-variant-ligatures: none; }
+.kw { color: #5794F2; font-weight: 700; }
+.kw-g { color: #73BF69; font-weight: 700; }
+.kw-o { color: #ff7a33; font-weight: 700; }
+.kw-r { color: #F2495C; font-weight: 700; }
+.str { color: #ffa063; }
+.cmt { color: #6b7689; }
+
+/* Authentic real-website browser screenshot container (ZERO alteration to site design!) */
+.shot-browser {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+}
+.shot-bar {
+  height: 36px; flex: none;
+  display: flex; align-items: center; gap: 7px; padding: 0 14px;
+  background: #e9ecf1; border-bottom: 1px solid #d5dbe5;
+}
+.shot-bar i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.shot-bar i:nth-child(1) { background: #ee6a5f; }
+.shot-bar i:nth-child(2) { background: #f5bd4f; }
+.shot-bar i:nth-child(3) { background: #61c454; }
+.shot-url {
+  margin-left: 10px; flex: 1; height: 24px; border-radius: 6px; padding: 0 11px;
+  background: #fff; color: #334155;
+  font: 500 14px/24px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shot-tag {
+  padding: 4px 10px; border-radius: 6px;
+  background: var(--accent); color: #0b0e14;
+  font: 700 13px/1 var(--mono); letter-spacing: -0.01em; white-space: nowrap;
+}
+.shot-viewport {
+  position: relative; flex: 1; overflow: hidden; background: #fff;
+}
+.shot-viewport img {
+  display: block; width: 100%; height: auto; transform-origin: 0 0;
+}
+
+/* Signature pgPrism 3-number stacked architectural rows (.nums) */
+.p-nums { width: 100%; height: 100%; display: grid; grid-template-rows: repeat(3, 1fr); background: #0b0e14; }
+.p-nrow {
+  display: flex; align-items: center; gap: 56px; padding: 0 64px 0 0;
+  border-top: 1.5px solid #1a2030;
+}
+.p-nrow:first-child { border-top: 0; }
+.p-nrow > b {
+  flex: none; width: 520px; text-align: right;
+  font: 800 156px/1 var(--sans); letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.p-nrow .l1 { font: 800 52px/1.06 var(--sans); letter-spacing: -0.035em; color: var(--ink); }
+.p-nrow .l2 { margin-top: 10px; font: 500 28px/1.2 var(--sans); color: var(--ink-soft); }
+.p-nrow .l2 code { font: 500 0.92em/1 var(--mono); color: #cfd6e2; }
+
+/* Bottom word-synced caption pill (y=960, clean glass, never touches lens card ending at y=930) */
+#cap {
+  position: absolute; left: 0; right: 0; top: 960px; z-index: 50;
+  display: flex; justify-content: center; opacity: 0; pointer-events: none;
+}
+.cp {
+  display: inline-flex; align-items: baseline; gap: 0.28em;
+  padding: 13px 28px 14px; border-radius: 16px;
+  white-space: nowrap; max-width: 1780px;
+  background: rgba(11, 14, 20, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  font: 600 32px/1.15 var(--sans); letter-spacing: -0.015em;
+}
+.w { color: #647084; padding: 2px 5px; border-radius: 6px; }
+.w.on { color: #e2e8f0; }
+.w.now { color: #ffffff; background: rgba(255, 122, 51, 0.28); }
+.w.sql { font-family: var(--mono); font-weight: 600; font-size: 0.88em; }
+.w.sql.on { color: #7bb0ff; }
+.w.sql.now { color: #ffd0b0; background: rgba(255, 122, 51, 0.34); }

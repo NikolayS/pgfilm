@@ -1,6 +1,17 @@
 node_modules/
 build/
+out/
+probes/
+__pycache__/
 **/assets/fonts/
+**/turns_*/
 *.mp4
 *.wav
+*.mp3
 .DS_Store
+
+# Local iteration/draft directories (keep only published films in git)
+films/pg19/
+films/pg19-explainer/
+films/pg19-explainer-v*/
+films/pg19-short-*/

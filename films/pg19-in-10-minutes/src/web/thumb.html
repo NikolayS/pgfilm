@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Postgres 19 in 10 minutes — YouTube thumbnail (1280x720)</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block; src: url("fonts/inter-latin-opsz-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: block; src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); }
+
+:root { --ink: #f4f5f7; --ember: #ff6b1a; --red: #f25444; --green: #4cd964;
+  --sans: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1280px; height: 720px; overflow: hidden; background: #0e1013; }
+body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+#t { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+#bg { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
+
+/* ---------- left: bold two-line title with generous 84px YouTube safe margin ---------- */
+.title { position: absolute; left: 84px; top: 226px; display: flex; flex-direction: column; gap: 8px; }
+.l1 { font: 900 88px/0.95 var(--sans); letter-spacing: -0.055em; color: var(--ink); white-space: nowrap;
+  text-shadow: 0 8px 34px rgba(0,0,0,0.65); }
+.l2 { font: 900 102px/0.96 var(--sans); letter-spacing: -0.05em; color: var(--ember); white-space: nowrap;
+  text-shadow: 0 0 38px rgba(255,107,26,0.38), 0 8px 34px rgba(0,0,0,0.65); }
+
+/* ---------- right: dramatic latency-cliff card, positioned cleanly above YT's 9:55 badge ---------- */
+.card { position: absolute; left: 716px; top: 102px; width: 480px; height: 428px; border-radius: 26px;
+  background: linear-gradient(165deg, #151a24 0%, #0e1219 100%);
+  border: 2px solid rgba(255,255,255,0.14);
+  box-shadow: 0 32px 80px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.06);
+  overflow: hidden; }
+.card svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="t">
+  <canvas id="bg" width="2560" height="1440"></canvas>
+
+  <div class="title">
+    <div class="l1">POSTGRES 19</div>
+    <div class="l2">IN 10 MIN</div>
+  </div>
+
+  <div class="card">
+    <svg viewBox="0 0 492 428" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="redFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f25444" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#f25444" stop-opacity="0.02"/>
+        </linearGradient>
+        <filter id="glowRed" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glowGrn" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3.5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <!-- subtle grid lines -->
+      <g stroke="rgba(255,255,255,0.07)" stroke-width="1.5">
+        <line x1="34" y1="54" x2="462" y2="54"/>
+        <line x1="34" y1="158" x2="462" y2="158"/>
+        <line x1="34" y1="262" x2="462" y2="262"/>
+      </g>
+      <!-- axes -->
+      <path d="M 34 38 L 34 374 L 464 374" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- shaded area under latency plateau -->
+      <path d="M 68 370 L 82 68 L 96 74 L 110 60 L 126 84 L 144 65 L 160 76 L 178 58 L 194 74 L 212 62 L 228 84 L 246 66 L 264 78 L 280 58 L 296 86 L 314 68 L 324 370 Z"
+            fill="url(#redFill)"/>
+
+      <!-- vertical drop reference line -->
+      <line x1="316" y1="42" x2="316" y2="374" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="6 6"/>
+
+      <!-- red latency cliff -->
+      <path d="M 68 366 L 82 68 L 96 74 L 110 60 L 126 84 L 144 65 L 160 76 L 178 58 L 194 74 L 212 62 L 228 84 L 246 66 L 264 78 L 280 58 L 296 86 L 314 68 L 326 366"
+            fill="none" stroke="#f25444" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#glowRed)"/>
+
+      <!-- green calm baseline left & right -->
+      <path d="M 38 366 L 68 366" fill="none" stroke="#4cd964" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 326 366 L 458 366" fill="none" stroke="#4cd964" stroke-width="5" stroke-linecap="round"/>
+
+      <!-- big readable numbers -->
+      <text x="196" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="44" letter-spacing="-0.03em" fill="#ff6652">~8,400 ms</text>
+      <text x="392" y="344" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="38" letter-spacing="-0.03em" fill="#4cd964">~12 ms</text>
+    </svg>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function drawBg() {
+    const c = document.getElementById('bg'), g = c.getContext('2d');
+    const W = c.width, H = c.height, k = W / 1280;
+    g.fillStyle = '#0e1013'; g.fillRect(0, 0, W, H);
+    const glow = (x, y, r, col) => {
+      const gr = g.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    };
+    glow(140, 360, 620, 'rgba(255,107,26,0.09)');
+    glow(980, 320, 520, 'rgba(242,84,68,0.08)');
+    glow(1140, 560, 420, 'rgba(76,217,100,0.06)');
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    let s = 1234567;
+    for (let i = 0; i < d.length; i += 4) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const v = ((s >>> 24) / 255 - 0.5) * 4;
+      d[i] = clamp(d[i] + v, 0, 255); d[i + 1] = clamp(d[i + 1] + v, 0, 255); d[i + 2] = clamp(d[i + 2] + v, 0, 255);
+    }
+    g.putImageData(img, 0, 0);
+  }
+  drawBg();
+  Promise.all([
+    document.fonts.load('900 108px "Inter"', 'POSTGRES 19 IN 10 MIN'),
+    document.fonts.load('800 44px "Inter"', '~8,400 ms ~12 ms'),
+  ]).then(() => document.fonts.ready).then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => { window.ready = true; }));
+  });
+})();
+</script>
+</body>
+</html>
